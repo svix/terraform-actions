@@ -1,9 +1,6 @@
 name: Terraform (self-host) Plan"
 description: "Do a `terraform plan` in the given environment"
 inputs:
-  env:
-    required: true
-    description: "Environment for deployment (typically dev, staging, or prod)"
   working-directory:
     required: false
     description: "Directory containing the Terraform root"
