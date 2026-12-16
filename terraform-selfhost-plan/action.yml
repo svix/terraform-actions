@@ -86,12 +86,16 @@ runs:
     - name: Terraform Init
       env:
         SOPS_KEYSERVICE: ${{ steps.start_keyservice.sops_keyservice_socket }}
+        SOPS_ENABLE_LOCAL_KEYSERVICE: 'false'
       working-directory: ${{ inputs.working-directory }}
       shell: bash
       run: terraform init -backend-config="profile=state"
     - name: Terraform Plan
       id: plan
       if: inputs.github_event_name == 'pull_request'
+      env:
+        SOPS_KEYSERVICE: ${{ steps.start_keyservice.sops_keyservice_socket }}
+        SOPS_ENABLE_LOCAL_KEYSERVICE: 'false'
       working-directory: ${{ inputs.working-directory }}
       shell: bash
       run: |
