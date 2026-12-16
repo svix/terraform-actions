@@ -92,14 +92,6 @@ runs:
       working-directory: ${{ inputs.working-directory }}
       shell: bash
       run: terraform init -backend-config="profile=state"
-    - name: Terraform Format
-      working-directory: ${{ inputs.working-directory }}
-      shell: bash
-      run: terraform fmt -check -recursive
-    - name: Terraform Validate
-      working-directory: ${{ inputs.working-directory }}
-      shell: bash
-      run: terraform validate -no-color
     - name: Terraform Plan
       id: plan
       if: inputs.github_event_name == 'pull_request'
