@@ -1,0 +1,172 @@
+name: Terraform (self-host) Plan"
+description: "Do a `terraform plan` in the given environment"
+inputs:
+  env:
+    required: true
+    description: "Environment for deployment (typically dev, staging, or prod)"
+  working-directory:
+    required: false
+    description: "Directory containing the Terraform root"
+    default: "."
+  github_token:
+    required: true
+    description: "Token that has permission to comment on the current PR"
+  github_event_name:
+    required: true
+  github_pull_request_number:
+    required: false
+  aws-role-arn:
+    required: false
+    description: "AWS Role to authenticate as. If not passed, no AWS credentials are acquired"
+    default: null
+  aws-state-role-arn:
+    required: true
+    description: "AWS Role to authenticate as for storing the state file"
+  terraform-version:
+    required: false
+    description: "Version or range specifier for which Terraform version to install"
+    default: latest
+  sops-version:
+    required: false
+    description: "Version of SOPS to install"
+    default: "3.13.3"
+  sops-age-key:
+    required: true
+    description: "SOPS Age key"
+  config-env:
+    required: true
+    description: "Environment to use config from (must be a directory under <working-directory>/tf_conf)"
+  workspace:
+    required: true
+    description: "Terraform workspace name to use"
+runs:
+  using: composite
+  steps:
+    - uses: actions/checkout@v7.0.1
+    - name: Install Terraform
+      uses: hashicorp/setup-terraform@v4.0.1
+      with:
+        terraform_version: ${{ inputs.terraform-version }}
+    - name: Install SOPS
+      uses: nhedger/setup-sops@v2
+      with:
+        version: ${{ inputs.sops-version }}
+    - name: Configure AWS Credentials
+      if: ${{ inputs.aws-role-arn != null }}
+      uses: aws-actions/configure-aws-credentials@v6.3.2
+      with:
+        role-to-assume: ${{ inputs.aws-role-arn }}
+        output-env-credentials: true
+        aws-profile: runtime
+    - name: Configure AWS Credentials for State File
+      uses: aws-actions/configure-aws-credentials@v6.3.2
+      with:
+        role-to-assume: ${{ inputs.aws-state-role-arn }}
+        output-env-credentials: false
+        aws-profile: state
+    # we use the SOPS keyservice so that the decryption key for the secrets
+    # is never visible to Terraform itself
+    - name: Start SOPS keyservice
+      id: start_keyservice
+      shell: bash
+      env:
+        SOPS_AGE_KEY: ${{ inputs.sops-age-key }}
+      run: |
+        socket="$(mktemp -u)"
+        sops keyservice --network 'unix' --address "$socket" &
+        echo "sops_keyservice_pid=$?" >> "$GITHUB_OUTPUT"
+        echo "sops_keyservice_socket=unix://${socket}" >> "$GITHUB_OUTPUT"
+    - name: Terraform Init
+      env:
+        SOPS_KEYSERVICE: ${{ steps.start_keyservice.sops_keyservice_socket }}
+      working-directory: ${{ inputs.working-directory }}
+      shell: bash
+      run: terraform init -backend-config="profile=state"
+    - name: Terraform Format
+      working-directory: ${{ inputs.working-directory }}
+      shell: bash
+      run: terraform fmt -check -recursive
+    - name: Terraform Validate
+      working-directory: ${{ inputs.working-directory }}
+      shell: bash
+      run: terraform validate -no-color
+    - name: Terraform Plan
+      id: plan
+      if: inputs.github_event_name == 'pull_request'
+      working-directory: ${{ inputs.working-directory }}
+      shell: bash
+      run: |
+        echo "override_build_name = \"${GITHUB_SHA}\"" > override_build_name.auto.tfvars
+        terraform workspace select ${{ inputs.workspace }}
+        if ! ./scripts/run-terraform.sh "${{ inputs.config-env }}" "plan -lock=false -no-color" 2>&1 | tee /tmp/plan.txt ; then
+          status=1
+        fi
+        {
+          echo 'tf_plan_tail<<END_OF_PLAN_TAIL'
+          tail -c 62000 /tmp/plan.txt
+          echo END_OF_PLAN_TAIL
+        } >> "$GITHUB_OUTPUT"
+
+        # clean up tfvars
+        rm -f tfvars.json
+
+        exit $status
+      continue-on-error: true
+    - name: Stop SOPS keyservice
+      shell: bash
+      run: |
+        if [[ -n "${{ steps.start_keyservice.outputs.sops_keyservice_pid }}" ]]; then
+          kill "${{ steps.start_keyservice.outputs.sops_keyservice_pid }}"
+        fi
+    - name: Archive Plan
+      uses: actions/upload-artifact@v7.0.2
+      id: archive-plan
+      with:
+        name: "terraform-plan"
+        path: "/tmp/plan.txt"
+        retention-days: 7
+    - name: Comment on Pull Request
+      uses: edumserrano/find-create-or-update-comment@v3.0.0
+      if: github.event_name == 'pull_request'
+      with:
+        token: ${{ inputs.github_token }}
+        issue-number: ${{ inputs.github_pull_request_number }}
+        body-includes: "<!-- TF_PLAN_OUTPUT -->"
+        comment-author: "github-actions[bot]"
+        edit-mode: replace
+        body: |
+          ## Terraform (main) CI
+
+          |         Step                  |        Outcome             |
+          |-------------------------------|----------------------------|
+          | Terraform Format and Style 🖌 | `${{ steps.fmt.outcome }}` |
+          | Terraform Initialization ⚙️ | `${{ steps.init.outcome }}` |
+          | Terraform Plan 📖 | `${{ steps.plan.outcome }}` |
+          | Terraform Validation 🤖 | `${{ steps.validate.outcome }}`|
+
+          <details><summary>Show Plan</summary>
+
+          [Download full plan output](${{ steps.archive-plan.outputs.artifact-url }})
+
+          Truncated summary:
+
+          ```
+          ${{ steps.plan.outputs.tf_plan_tail }}
+          ```
+
+          </details>
+
+          *Pusher: @${{ github.actor }}, Action: `${{ inputs.github_event_name }}`*
+
+          <!-- TF_PLAN_OUTPUT -->
+    - name: Terraform Plan Status
+      if: steps.plan.outcome == 'success'
+      shell: bash
+      run: |
+        echo "### ✅ Terraform Plan succeeded" >> "$GITHUB_STEP_SUMMARY"
+    - name: Terraform Plan Status
+      if: steps.plan.outcome == 'failure'
+      shell: bash
+      run: |
+        echo "### ❌ Terraform Plan failed (see comment)" >> "$GITHUB_STEP_SUMMARY"
+        exit 1

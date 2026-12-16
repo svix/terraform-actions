@@ -1,0 +1,97 @@
+name: Terraform (self-host) Apply"
+description: "Do a `terraform apply` in the given environment"
+inputs:
+  env:
+    required: true
+    description: "Environment for deployment (typically dev, staging, or prod)"
+  working-directory:
+    required: false
+    description: "Directory containing the Terraform root"
+    default: "."
+  aws-role-arn:
+    required: false
+    description: "AWS Role to authenticate as. If not passed, no AWS credentials are acquired"
+    default: null
+  aws-state-role-arn:
+    required: true
+    description: "AWS Role to authenticate as for storing the state file"
+  terraform-version:
+    required: false
+    description: "Version or range specifier for which Terraform version to install"
+    default: latest
+  sops-version:
+    required: false
+    description: "Version of SOPS to install"
+    default: "3.13.3"
+  config-env:
+    required: true
+    description: "Environment to use config from (must be a directory under <working-directory>/sops_conf)"
+  workspace:
+    required: true
+    description: "Terraform workspace name to use"
+runs:
+  using: composite
+  steps:
+    - uses: actions/checkout@v7.0.1
+    - name: Install Terraform
+      uses: hashicorp/setup-terraform@v4.0.1
+      with:
+        terraform_version: ${{ inputs.terraform-version }}
+    - name: Install SOPS
+      uses: nhedger/setup-sops@v2
+      with:
+        version: ${{ inputs.sops-version }}
+    - name: Configure AWS Credentials
+      if: ${{ inputs.aws-role-arn != null }}
+      uses: aws-actions/configure-aws-credentials@v6.3.2
+      with:
+        role-to-assume: ${{ inputs.aws-role-arn }}
+        output-env-credentials: true
+        aws-profile: runtime
+    - name: Configure AWS Credentials for State File
+      uses: aws-actions/configure-aws-credentials@v6.3.2
+      with:
+        role-to-assume: ${{ inputs.aws-state-role-arn }}
+        output-env-credentials: false
+        aws-profile: state
+    # we use the SOPS keyservice so that the decryption key for the secrets
+    # is never visible to Terraform itself
+    - name: Start SOPS keyservice
+      id: start_keyservice
+      shell: bash
+      env:
+        SOPS_AGE_KEY: ${{ secrets.SOPS_AGE_KEY }}
+      run: |
+        socket="$(mktemp -u)"
+        sops keyservice --network 'unix' --address "$socket" &
+        echo "sops_keyservice_pid=$?" >> "$GITHUB_OUTPUT"
+        echo "sops_keyservice_socket=unix://${socket}" >> "$GITHUB_OUTPUT"
+    - name: Terraform Init
+      env:
+        SOPS_KEYSERVICE: ${{ steps.start_keyservice.sops_keyservice_socket }}
+      working-directory: ${{ inputs.working-directory }}
+      shell: bash
+      run: terraform init -backend-config="profile=state"
+    - name: Terraform Format
+      working-directory: ${{ inputs.working-directory }}
+      shell: bash
+      run: terraform fmt -check -recursive
+    - name: Terraform Validate
+      working-directory: ${{ inputs.working-directory }}
+      shell: bash
+      run: terraform validate -no-color
+    - name: Terraform Apply
+      id: apply
+      working-directory: ${{ inputs.working-directory }}
+      shell: bash
+      run: |
+        echo "override_build_name = \"${GITHUB_SHA}\"" > override_build_name.auto.tfvars
+        terraform workspace select ${{ inputs.workspace }}
+        status=0
+        scripts/run-terraform.sh "${{ inputs.config-env }}" "apply"
+    - name: Stop SOPS keyservice
+      shell: bash
+      run: |
+        if [[ -n "${{ steps.start_keyservice.outputs.sops_keyservice_pid }}" ]]; then
+          kill "${{ steps.start_keyservice.outputs.sops_keyservice_pid }}"
+        fi
