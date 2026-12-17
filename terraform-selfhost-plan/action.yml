@@ -59,7 +59,7 @@ runs:
       with:
         terraform_version: ${{ inputs.terraform-version }}
     - name: Install SOPS
-      uses: nhedger/setup-sops@v2
+      uses: nhedger/setup-sops@v3.0.0
       with:
         version: ${{ inputs.sops-version }}
     - name: Configure AWS Credentials
