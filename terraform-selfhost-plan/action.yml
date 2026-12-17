@@ -55,6 +55,7 @@ runs:
   using: composite
   steps:
     - name: Inspect
+      shell: bash
       run: |
         echo "${{ github.action_path }}"
         ls ${{ github.action_path }}
