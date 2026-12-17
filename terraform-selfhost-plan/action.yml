@@ -58,7 +58,7 @@ runs:
       shell: bash
       run: |
         echo "${{ github.action_path }}"
-        ls ${{ github.action_path }}
+        ls "${{ github.action_path }}/common/"
     - name: Install Terraform
       uses: hashicorp/setup-terraform@v4.0.1
       with:

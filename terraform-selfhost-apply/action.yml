@@ -37,6 +37,9 @@ inputs:
   workspace:
     required: true
     description: "Terraform workspace name to use"
+  set-override-build-name:
+    required: false
+    default: 'true'
 runs:
   using: composite
   steps:
@@ -90,9 +93,12 @@ runs:
       working-directory: ${{ inputs.working-directory }}
       shell: bash
       run: |
-        echo "override_build_name = \"${GITHUB_SHA}\"" > override_build_name.auto.tfvars
-        terraform workspace select ${{ inputs.workspace }}
-        status=0
+        if [[ "${{ inputs.set-override-build-name }}" = "true" ]]; then
+          echo "override_build_name = \"${GITHUB_SHA}\"" > override_build_name.auto.tfvars
+        fi
+        if [[ "${{ inputs.workspace }}" != "default" ]]; then
+          terraform workspace select ${{ inputs.workspace }}
+        fi
         scripts/run-terraform.sh "${{ inputs.config-env }}" "apply"
     - name: Stop SOPS keyservice
       shell: bash
