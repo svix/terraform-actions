@@ -81,7 +81,7 @@ runs:
       run: |
         socket="$(mktemp -u)"
         sops keyservice --network 'unix' --address "$socket" &
-        echo "sops_keyservice_pid=$?" >> "$GITHUB_OUTPUT"
+        echo "sops_keyservice_pid=$!" >> "$GITHUB_OUTPUT"
         echo "sops_keyservice_socket=unix://${socket}" >> "$GITHUB_OUTPUT"
     - name: Terraform Init
       env:
