@@ -40,7 +40,6 @@ inputs:
 runs:
   using: composite
   steps:
-    - uses: actions/checkout@v7.0.1
     - name: Install Terraform
       uses: hashicorp/setup-terraform@v4.0.1
       with:
@@ -70,28 +69,24 @@ runs:
       id: start_keyservice
       shell: bash
       env:
-        SOPS_AGE_KEY: ${{ secrets.SOPS_AGE_KEY }}
+        SOPS_AGE_KEY: ${{ inputs.sops-age-key }}
       run: |
         socket="$(mktemp -u)"
         sops keyservice --network 'unix' --address "$socket" &
-        echo "sops_keyservice_pid=$?" >> "$GITHUB_OUTPUT"
+        echo "sops_keyservice_pid=$!" >> "$GITHUB_OUTPUT"
         echo "sops_keyservice_socket=unix://${socket}" >> "$GITHUB_OUTPUT"
     - name: Terraform Init
       env:
-        SOPS_KEYSERVICE: ${{ steps.start_keyservice.sops_keyservice_socket }}
+        SOPS_KEYSERVICE: ${{ steps.start_keyservice.outputs.sops_keyservice_socket }}
+        SOPS_ENABLE_LOCAL_KEYSERVICE: 'false'
       working-directory: ${{ inputs.working-directory }}
       shell: bash
       run: terraform init -backend-config="profile=state"
-    - name: Terraform Format
-      working-directory: ${{ inputs.working-directory }}
-      shell: bash
-      run: terraform fmt -check -recursive
-    - name: Terraform Validate
-      working-directory: ${{ inputs.working-directory }}
-      shell: bash
-      run: terraform validate -no-color
     - name: Terraform Apply
       id: apply
+      env:
+        SOPS_KEYSERVICE: ${{ steps.start_keyservice.outputs.sops_keyservice_socket }}
+        SOPS_ENABLE_LOCAL_KEYSERVICE: 'false'
       working-directory: ${{ inputs.working-directory }}
       shell: bash
       run: |

@@ -44,10 +44,20 @@ inputs:
   workspace:
     required: true
     description: "Terraform workspace name to use"
+  human-name:
+    required: false
+    description: "Human-readable name for this Terraform instance to put in the PR comment"
+    default: Terraform
+  set-override-build-name:
+    required: false
+    default: 'true'
 runs:
   using: composite
   steps:
-    - uses: actions/checkout@v7.0.1
+    - name: Inspect
+      run: |
+        echo "${{ github.action_path }}"
+        ls ${{ github.action_path }}
     - name: Install Terraform
       uses: hashicorp/setup-terraform@v4.0.1
       with:
@@ -98,8 +108,12 @@ runs:
       working-directory: ${{ inputs.working-directory }}
       shell: bash
       run: |
-        echo "override_build_name = \"${GITHUB_SHA}\"" > override_build_name.auto.tfvars
-        terraform workspace select ${{ inputs.workspace }}
+        if [[ "${{ inputs.set-override-build-name }}" = "true" ]]; then
+          echo "override_build_name = \"${GITHUB_SHA}\"" > override_build_name.auto.tfvars
+        fi
+        if [[ "${{ inputs.workspace }}" != "default" ]]; then
+          terraform workspace select ${{ inputs.workspace }}
+        fi
         if ! ./scripts/run-terraform.sh "${{ inputs.config-env }}" "plan -lock=false -no-color" 2>&1 | tee /tmp/plan.txt ; then
           status=1
         fi
@@ -137,7 +151,7 @@ runs:
         comment-author: "github-actions[bot]"
         edit-mode: replace
         body: |
-          ## Terraform (main) CI
+          ## ${{ inputs.human-name }} Plan
 
           |         Step                  |        Outcome             |
           |-------------------------------|----------------------------|
