@@ -40,6 +40,10 @@ inputs:
     required: false
     description: "Human-readable name for this Terraform instance to put in the PR comment"
     default: Terraform
+  parallelism:
+    required: false
+    description: "Parallelism for run"
+    default: "50"
 runs:
   using: composite
   steps:
@@ -88,7 +92,7 @@ runs:
         if [[ "${{ inputs.workspace }}" != "default" ]]; then
           terraform workspace select ${{ inputs.workspace }}
         fi
-        if ! "${{github.action_path}}/common/run-terraform.sh" "${{ inputs.config-env }}" "plan -lock=false -no-color" 2>&1 | tee /tmp/plan.txt ; then
+        if ! "${{github.action_path}}/common/run-terraform.sh" "${{ inputs.config-env }}" plan -parallelism="${{ inputs.parallelism }}" -lock=false -no-color 2>&1 | tee /tmp/plan.txt ; then
           status=1
         fi
         {

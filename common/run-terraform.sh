@@ -1,7 +1,8 @@
 #!/bin/bash
 
 ENVIRONMENT="$1"
-TERRAFORM_ARGS="$2"
+shift
+TERRAFORM_ARGS="$*"
 
 if [[ -z "$ENVIRONMENT" ]] || [[ -z "$TERRAFORM_ARGS" ]]; then
     echo >&2 "Usage: $0 environment tf_args_as_single_string"
