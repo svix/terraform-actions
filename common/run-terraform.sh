@@ -24,7 +24,7 @@ fi
 on_exit() {
     status="$?"
 
-    rm -f "sops_*.auto.tfvars.json"
+    find . -name 'sops_*.auto.tfvars.json' -maxdepth 1 -delete
 
     exit $status
 }
