@@ -12,14 +12,6 @@ inputs:
     required: true
   github_pull_request_number:
     required: false
-  aws-role-arn:
-    required: false
-    description: "AWS Role to authenticate as. If not passed, no AWS credentials are acquired"
-    default: null
-  application-default-aws-region:
-    required: false
-    description: "AWS region to authenticate to for the application"
-    default: "eu-west-1"
   aws-state-role-arn:
     required: true
     description: "AWS Role to authenticate as for storing the state file"
@@ -48,9 +40,6 @@ inputs:
     required: false
     description: "Human-readable name for this Terraform instance to put in the PR comment"
     default: Terraform
-  set-override-build-name:
-    required: false
-    default: 'true'
 runs:
   using: composite
   steps:
@@ -62,14 +51,6 @@ runs:
       uses: nhedger/setup-sops@v3.0.0
       with:
         version: ${{ inputs.sops-version }}
-    - name: Configure AWS Credentials
-      if: ${{ inputs.aws-role-arn != null }}
-      uses: aws-actions/configure-aws-credentials@v6.3.2
-      with:
-        role-to-assume: ${{ inputs.aws-role-arn }}
-        output-env-credentials: true
-        aws-region: ${{ inputs.application-default-aws-region }}
-        aws-profile: runtime
     - name: Configure AWS Credentials for State File
       uses: aws-actions/configure-aws-credentials@v6.3.2
       with:
@@ -104,9 +85,6 @@ runs:
       working-directory: ${{ inputs.working-directory }}
       shell: bash
       run: |
-        if [[ "${{ inputs.set-override-build-name }}" = "true" ]]; then
-          echo "override_build_name = \"${GITHUB_SHA}\"" > override_build_name.auto.tfvars
-        fi
         if [[ "${{ inputs.workspace }}" != "default" ]]; then
           terraform workspace select ${{ inputs.workspace }}
         fi
