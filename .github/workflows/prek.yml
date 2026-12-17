@@ -1,0 +1,22 @@
+name: check pre-commit
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+env:
+  PREK_SKIP: eslint,prettier
+jobs:
+  prek:
+    name: Validate prek
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.3.3
+      - uses: j178/prek-action@v3.1.0
+      - name: Verify the workflow lockfile
+        uses: j178/prek-action@v3.1.0
+        env:
+          GH_TOKEN: ${{ github.token }}
+        with:
+          extra-args: "--hook-stage manual gh-actions-lock-verify --all-files"
