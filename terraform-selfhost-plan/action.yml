@@ -85,16 +85,15 @@ runs:
         echo "sops_keyservice_socket=unix://${socket}" >> "$GITHUB_OUTPUT"
     - name: Terraform Init
       env:
-        SOPS_KEYSERVICE: ${{ steps.start_keyservice.sops_keyservice_socket }}
+        SOPS_KEYSERVICE: ${{ steps.start_keyservice.outputs.sops_keyservice_socket }}
         SOPS_ENABLE_LOCAL_KEYSERVICE: 'false'
       working-directory: ${{ inputs.working-directory }}
       shell: bash
       run: terraform init -backend-config="profile=state"
     - name: Terraform Plan
       id: plan
-      if: inputs.github_event_name == 'pull_request'
       env:
-        SOPS_KEYSERVICE: ${{ steps.start_keyservice.sops_keyservice_socket }}
+        SOPS_KEYSERVICE: ${{ steps.start_keyservice.outputs.sops_keyservice_socket }}
         SOPS_ENABLE_LOCAL_KEYSERVICE: 'false'
       working-directory: ${{ inputs.working-directory }}
       shell: bash
@@ -130,7 +129,7 @@ runs:
         retention-days: 7
     - name: Comment on Pull Request
       uses: edumserrano/find-create-or-update-comment@v3.0.0
-      if: github.event_name == 'pull_request'
+      if: inputs.github_event_name == 'pull_request'
       with:
         token: ${{ inputs.github_token }}
         issue-number: ${{ inputs.github_pull_request_number }}
