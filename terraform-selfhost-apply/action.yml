@@ -1,9 +1,6 @@
 name: Terraform (self-host) Apply"
 description: "Do a `terraform apply` in the given environment"
 inputs:
-  env:
-    required: true
-    description: "Environment for deployment (typically dev, staging, or prod)"
   working-directory:
     required: false
     description: "Directory containing the Terraform root"
@@ -31,6 +28,9 @@ inputs:
     required: false
     description: "Version of SOPS to install"
     default: "3.13.3"
+  sops-age-key:
+    required: true
+    description: "SOPS Age key"
   config-env:
     required: true
     description: "Environment to use config from (must be a directory under <working-directory>/sops_conf)"
