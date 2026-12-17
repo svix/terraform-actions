@@ -24,7 +24,7 @@ fi
 on_exit() {
     status="$?"
 
-    rm -f "sop_*.auto.tfvars.json"
+    rm -f "sops_*.auto.tfvars.json"
 
     exit $status
 }
