@@ -54,11 +54,6 @@ inputs:
 runs:
   using: composite
   steps:
-    - name: Inspect
-      shell: bash
-      run: |
-        echo "${{ github.action_path }}"
-        ls "${{ github.action_path }}/common/"
     - name: Install Terraform
       uses: hashicorp/setup-terraform@v4.0.1
       with:
@@ -115,7 +110,7 @@ runs:
         if [[ "${{ inputs.workspace }}" != "default" ]]; then
           terraform workspace select ${{ inputs.workspace }}
         fi
-        if ! ./scripts/run-terraform.sh "${{ inputs.config-env }}" "plan -lock=false -no-color" 2>&1 | tee /tmp/plan.txt ; then
+        if ! "${{github.action_path}}/common/run-terraform.sh" "${{ inputs.config-env }}" "plan -lock=false -no-color" 2>&1 | tee /tmp/plan.txt ; then
           status=1
         fi
         {

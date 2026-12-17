@@ -99,7 +99,7 @@ runs:
         if [[ "${{ inputs.workspace }}" != "default" ]]; then
           terraform workspace select ${{ inputs.workspace }}
         fi
-        scripts/run-terraform.sh "${{ inputs.config-env }}" "apply"
+        "${{github.action_path}}/common/run-terraform.sh" "${{ inputs.config-env }}" apply
     - name: Stop SOPS keyservice
       shell: bash
       run: |
