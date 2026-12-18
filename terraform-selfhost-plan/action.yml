@@ -1,6 +1,9 @@
 name: Terraform (self-host) Plan"
 description: "Do a `terraform plan` in the given environment"
 inputs:
+  instance:
+    required: true
+    description: "Name of this Terraform instance (must match key in terraform_instances)"
   working-directory:
     required: false
     description: "Directory containing the Terraform root"
@@ -32,7 +35,7 @@ inputs:
     description: "SOPS Age key"
   config-env:
     required: true
-    description: "Environment to use config from (must be a directory under <working-directory>/tf_conf)"
+    description: "Environment to use config from (must be a directory under <working-directory>/tf_conf; typically 'production' or somesuch)"
   workspace:
     required: true
     description: "Terraform workspace name to use"
