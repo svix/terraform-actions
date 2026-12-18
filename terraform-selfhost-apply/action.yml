@@ -28,7 +28,7 @@ inputs:
     description: "SOPS Age key"
   config-env:
     required: true
-    description: "Environment to use config from (must be a directory under <working-directory>/sops_conf)"
+    description: "Environment to use config from (must be a directory under <working-directory>/tf_conf; typically 'production' or somesuch)"
   workspace:
     required: true
     description: "Terraform workspace name to use"
