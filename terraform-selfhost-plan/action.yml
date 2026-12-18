@@ -125,7 +125,7 @@ runs:
       uses: actions/upload-artifact@v7.0.2
       id: archive-plan
       with:
-        name: "terraform-plan"
+        name: "terraform-plan-${{ inputs.instance }}-${{ inputs.config-env }}"
         path: |
           /tmp/plan.txt
           /tmp/plan.tfplan
