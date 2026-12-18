@@ -47,6 +47,10 @@ inputs:
     required: false
     description: "Parallelism for run"
     default: "50"
+outputs:
+  plan-artifact-id:
+    description: "Artifact ID of uploaded plan.json"
+    value: ${{ steps.archive-plan.outputs.artifact-id }}
 runs:
   using: composite
   steps:
@@ -95,7 +99,7 @@ runs:
         if [[ "${{ inputs.workspace }}" != "default" ]]; then
           terraform workspace select ${{ inputs.workspace }}
         fi
-        if ! "${{github.action_path}}/common/run-terraform.sh" "${{ inputs.config-env }}" plan -parallelism="${{ inputs.parallelism }}" -lock=false -no-color 2>&1 | tee /tmp/plan.txt ; then
+        if ! "${{github.action_path}}/common/run-terraform.sh" "${{ inputs.config-env }}" plan -parallelism="${{ inputs.parallelism }}" -lock=false -no-color -out=/tmp/plan.tfplan 2>&1 | tee /tmp/plan.txt ; then
           status=1
         fi
         {
@@ -106,6 +110,8 @@ runs:
 
         # clean up tfvars
         rm -f tfvars.json
+
+        terraform show -json /tmp/plan.tfplan > /tmp/plan.json
 
         exit $status
       continue-on-error: true
@@ -120,8 +126,11 @@ runs:
       id: archive-plan
       with:
         name: "terraform-plan"
-        path: "/tmp/plan.txt"
-        retention-days: 7
+        path: |
+          /tmp/plan.txt
+          /tmp/plan.tfplan
+          /tmp/plan.json
+        retention-days: 14
     - name: Comment on Pull Request
       uses: edumserrano/find-create-or-update-comment@v3.0.0
       if: inputs.github_event_name == 'pull_request'
