@@ -80,7 +80,7 @@ runs:
         SOPS_ENABLE_LOCAL_KEYSERVICE: 'false'
       working-directory: ${{ inputs.working-directory }}
       shell: bash
-      run: terraform init -backend-config="profile=state"
+      run: terraform init -backend-config="profile=state" -backend-config="key=state/${{ inputs.config-env }}/${{ inputs.instance }}/state.tfstate"
     - name: Terraform Plan
       id: plan
       env:
