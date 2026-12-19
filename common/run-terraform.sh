@@ -17,7 +17,6 @@ if [[ -e "tf_conf/sops/${ENVIRONMENT}" ]]; then
     # first, we decrypt the tfvars; this could probably use sops exec-file but it's kind of annoying
     for f in "tf_conf/sops/${ENVIRONMENT}/"*.auto.tfvars.json; do
         target="sops_$(basename "$f")"
-        echo >&2 "Decrypting TF Var from ${f} to ${target}"
         sops decrypt --output "$target" "$f"
     done
 fi
@@ -35,7 +34,6 @@ trap on_exit EXIT INT TERM
 PLAINTEXT_ENV_FILE="tf_conf/plaintext/${ENVIRONMENT}/env"
 
 if [[ -e "$PLAINTEXT_ENV_FILE" ]]; then
-    echo >&2 "Sourcing plaintext config from $PLAINTEXT_ENV_FILE..."
     set +a
     # shellcheck disable=SC1090
     . "$PLAINTEXT_ENV_FILE"
