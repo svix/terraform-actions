@@ -36,6 +36,14 @@ inputs:
     required: false
     description: "Parallelism for run"
     default: "50"
+  slack-bot-token:
+    required: false
+    default: ""
+    description: "Slack token to use to send notifications of success/failure"
+  slack-channel:
+    required: false
+    default: ""
+    description: "Slack channel to send notifications of success/failure"
 runs:
   using: composite
   steps:
@@ -93,8 +101,31 @@ runs:
         export AWS_PROFILE=state
         aws s3 cp output.json "s3://svix-terraform-state-storage/outputs/${{ inputs.config-env }}/${{ inputs.instance }}/output.json"
     - name: Stop SOPS keyservice
+      if: ${{ !cancelled() }}
       shell: bash
       run: |
         if [[ -n "${{ steps.start_keyservice.outputs.sops_keyservice_pid }}" ]]; then
           kill "${{ steps.start_keyservice.outputs.sops_keyservice_pid }}"
         fi
+    - name: Notify Slack on Success
+      if: ${{ success() && inputs.slack-bot-token != "" }}
+      uses: archive/github-actions-slack@v3.1.0
+      with:
+        slack-bot-user-oauth-access-token: ${{ inputs.slack-bot-token }}
+        slack-channel: ${{ inputs.slack-channel }}
+        slack-text: |
+          Successfully deployed `${{ inputs.instance }}` to ${{ inputs.config-env }}
+        slack-optional-icon_emoji: rocket
+        slack-optional-blocks: >-
+          [{"type": "section","text": {"type": "mrkdwn", "text": ":white_check_mark: Successfully deployed `${{ inputs.instance }}` <${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}|${{ github.sha }}> to *${{ inputs.config-env }}* (pushed by <${{ github.server_url }}/${{ github.actor }}|${{ github.actor }}>). <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|Logs>" }}]
+    - name: Notify Slack on Failure
+      if: ${{ failure() && inputs.slack-bot-token != "" }}
+      uses: archive/github-actions-slack@v3.1.0
+      with:
+        slack-bot-user-oauth-access-token: ${{ inputs.slack-bot-token }}
+        slack-channel: ${{ inputs.slack-channel }}
+        slack-text: |
+          Uh oh, the latest terraform operation for `${{ inputs.instance }}` ${{ github.sha }} failed in ${{ inputs.config-env }}! Check out the logs at ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        slack-optional-icon_emoji: elmo-fire
+        slack-optional-blocks: >-
+          [{"type": "section", "text": {"type": "mrkdwn", "text": ":x: Uh oh <!subteam^S061S4HTQ6P>, the latest terraform operation for `${{ inputs.instance }}` (<${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}|${{ github.sha }}>, pushed by <${{ github.server_url }}/${{ github.actor }}|${{ github.actor }}>) failed in ${{ inputs.config-env }}! <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|Logs>"}}]
